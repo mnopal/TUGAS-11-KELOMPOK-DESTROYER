@@ -68,5 +68,20 @@ curl -X POST http://127.0.0.1:5000/loans/2/return
 
 ## Fitur front-end saat ini
 
-Login, Register, Dashboard, dan Data Buku (cari, tambah, edit, hapus, pinjam).
-Halaman Kategori, Anggota, dan Peminjaman belum dibuat di front-end (API-nya sudah tersedia).
+- Login dan Register (belum ada validasi akun yang sebenarnya)
+- Dashboard (khusus Pustakawan): ringkasan, peminjaman terbaru, buku terlambat beserta denda
+- Buku: cari, tambah, edit, hapus, pinjam
+- Kategori dan Anggota: tambah, edit, hapus (Anggota juga bisa diaktifkan atau dinonaktifkan)
+- Peminjaman: catat peminjaman, riwayat, dan pengembalian dengan denda otomatis
+- Profil Kelompok (bisa dibuka tanpa login)
+
+## Deploy front-end ke Vercel (Tugas 12)
+
+Vercel hanya menyimpan front-end (file statis). Saat dibuka dari alamat Vercel, `frontend/app.js`
+otomatis memakai data contoh (tanpa backend). Saat dibuka di komputer sendiri (localhost), aplikasi memakai backend Flask.
+
+1. Unggah repository ke GitHub.
+2. Di vercel.com, login dengan GitHub, lalu **Add New**, **Project**, dan pilih repository ini.
+3. Atur **Root Directory** ke `frontend`, **Framework Preset** ke `Other`, lalu klik **Deploy**.
+
+Halaman **Profil Kelompok** dapat dibuka tanpa login lewat `#profil` (atau link "Profil Kelompok" di header).

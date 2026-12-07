@@ -13,9 +13,12 @@
 // ===== 1. KONFIGURASI =====
 
 // Alamat backend Flask (jalankan dulu backend/app.py).
-// Kalau dikosongkan (''), aplikasi memakai data contoh di bawah tanpa backend
-// (data hilang saat refresh).
-const API_BASE = 'http://127.0.0.1:5000';
+// - Dibuka di komputer sendiri (localhost / 127.0.0.1): memakai backend Flask.
+// - Dibuka di tempat lain (misalnya setelah di-deploy ke Vercel, yang hanya
+//   menyimpan front-end): memakai data contoh di bawah tanpa backend.
+// Kalau mau memaksa data contoh, ubah menjadi: const API_BASE = '';
+const BERJALAN_LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const API_BASE = BERJALAN_LOKAL ? 'http://127.0.0.1:5000' : '';
 
 const SATU_HARI_MS = 24 * 60 * 60 * 1000;
 const BUKU_PER_HALAMAN = 4;
@@ -33,6 +36,13 @@ function tanggalGeser(jumlahHari) {
 }
 
 const dataContoh = {
+  categories: [
+    { id: 1, nama: 'Komputasi' },
+    { id: 2, nama: 'Basis Data' },
+    { id: 3, nama: 'Jaringan' },
+    { id: 4, nama: 'Pemrograman' },
+    { id: 5, nama: 'Sistem' },
+  ],
   books: [
     { id: 1, judul: 'Dasar Komputasi Awan', penulis: 'A. Pratama', stok: 5 },
     { id: 2, judul: 'Basis Data Lanjut',    penulis: 'S. Wijaya',  stok: 3 },
@@ -101,9 +111,32 @@ function validasiPeminjamanContoh(data) {
   buku.stok -= 1;
 }
 
+// Pengembalian buku (sama seperti di backend): isi tgl kembali, hitung denda, stok bertambah 1.
+function kembalikanBukuContoh(idPinjam) {
+  const pinjam = dataContoh.loans.find(p => p.id === idPinjam);
+  if (!pinjam || pinjam.tgl_kembali) {
+    throw new Error('Buku ini sudah dikembalikan');
+  }
+  pinjam.tgl_kembali = tanggalGeser(0);
+  pinjam.denda = hitungDendaPinjam(pinjam, pinjam.tgl_kembali);
+  const buku = dataContoh.books.find(b => b.id == pinjam.book_id);
+  if (buku) buku.stok += 1;
+  return pinjam;
+}
+
+// Denda = hari terlambat x DENDA_PER_HARI. Dihitung sampai tgl kembali (atau hari ini kalau belum kembali).
+function hitungDendaPinjam(pinjam, hariIni) {
+  const tanggalAkhir = pinjam.tgl_kembali || hariIni;
+  const selisihMs = Date.parse(tanggalAkhir) - Date.parse(pinjam.tgl_jatuh_tempo);
+  return Math.max(0, Math.round(selisihMs / SATU_HARI_MS)) * DENDA_PER_HARI;
+}
+
 // Meniru backend memakai data contoh di atas.
 function panggilDataContoh(metode, path, data) {
   const bagianPath = path.split('/');       // '/books/3' -> ['', 'books', '3']
+  if (bagianPath[3] === 'return') {         // '/loans/3/return'
+    return kembalikanBukuContoh(Number(bagianPath[2]));
+  }
   const namaTabel = bagianPath[1];          // 'books'
   const id = bagianPath[2];                 // '3' (bisa kosong)
   const tabel = dataContoh[namaTabel];
@@ -143,6 +176,17 @@ let kataCari = '';
 let halamanAktif = 1;
 
 const logoHtml = '<div class="logo">📚</div>';
+
+// Data profil anggota kelompok (ubah di sini kalau ada yang perlu diperbarui)
+const anggotaKelompok = [
+  { nama: 'Rafael Aditya Nugroho', nim: '103112400110', kontribusi: 'Tugas 9 - Soal 4' },
+  { nama: 'Hafidh Nuruddin Akbar', nim: '103112400117', kontribusi: 'Tugas 9 - Soal 3 dan 4' },
+  { nama: 'Muhammad Naufal',       nim: '103112400126', kontribusi: 'Tugas 9 - Soal 2' },
+  { nama: 'Rizky Al Kahfi',        nim: '103112400104', kontribusi: 'Tugas 9 - Soal 1' },
+];
+
+// Header untuk halaman yang bisa dibuka tanpa login (Login, Register, Profil)
+const headerTamuHtml = `<header>${logoHtml}<b>PERPUSTAKAAN KAMPUS</b><span class="sp"></span><a class="hlink" href="#profil">Profil Kelompok</a></header>`;
 
 // Singkatan untuk document.querySelector
 function ambil(selector) {
@@ -194,7 +238,7 @@ function bukaModal(judul, isiHtml, saatTombolUtamaDiklik, labelTombol = 'Simpan'
 
 // Kerangka halaman setelah login: header di atas, menu di kiri, isi di kanan.
 function buatKerangkaHalaman(menuAktif, isiHalaman, judulHeader = 'PERPUSTAKAAN KAMPUS') {
-  const daftarMenu = ['Dashboard', 'Buku', 'Kategori', 'Anggota', 'Peminjaman'];
+  const daftarMenu = ['Dashboard', 'Buku', 'Kategori', 'Anggota', 'Peminjaman', 'Profil Kelompok'];
 
   const menuHtml = daftarMenu.map(nama => {
     const kelas = nama === menuAktif ? 'on' : '';
@@ -215,6 +259,16 @@ function buatKerangkaHalaman(menuAktif, isiHalaman, judulHeader = 'PERPUSTAKAAN 
     </div>`;
 }
 
+// Nama menu -> nama halaman (bagian setelah # di alamat)
+const tujuanMenu = {
+  'Dashboard': 'dashboard',
+  'Buku': 'buku',
+  'Kategori': 'kategori',
+  'Anggota': 'anggota',
+  'Peminjaman': 'peminjaman',
+  'Profil Kelompok': 'profil',
+};
+
 // Memasang aksi klik untuk tombol Logout dan menu di sebelah kiri.
 function pasangAksiKerangka() {
   ambil('#tombolLogout').onclick = () => {
@@ -223,17 +277,16 @@ function pasangAksiKerangka() {
   };
 
   document.querySelectorAll('nav a').forEach(tautan => {
-    tautan.onclick = () => {
+    tautan.onclick = event => {
+      event.preventDefault();   // cegah perilaku bawaan tautan
       const menu = tautan.dataset.menu;
-      const adalahPustakawan = penggunaLogin.role === 'Pustakawan';
+      const khususPustakawan = ['Dashboard', 'Kategori', 'Anggota', 'Peminjaman'].includes(menu);
 
-      if (menu === 'Dashboard' && adalahPustakawan) {
-        location.hash = 'dashboard';
-      } else if (menu === 'Buku') {
-        location.hash = 'buku';
-      } else {
-        tampilkanToast('Halaman ' + menu + ' belum dibuat');
+      if (khususPustakawan && penggunaLogin.role !== 'Pustakawan') {
+        tampilkanToast('Menu ' + menu + ' hanya untuk Pustakawan');
+        return;
       }
+      location.hash = tujuanMenu[menu];
     };
   });
 }
@@ -243,7 +296,7 @@ function pasangAksiKerangka() {
 
 function tampilkanLogin() {
   ambil('#app').innerHTML = `
-    <header>${logoHtml}<b>PERPUSTAKAAN KAMPUS</b></header>
+    ${headerTamuHtml}
     <div class="auth">
       <div class="card">
         <h1>Login</h1>
@@ -296,7 +349,7 @@ function prosesLogin() {
 
 function tampilkanRegister() {
   ambil('#app').innerHTML = `
-    <header>${logoHtml}<b>PERPUSTAKAAN KAMPUS</b></header>
+    ${headerTamuHtml}
     <div class="auth">
       <div class="card">
         <h1>Register Anggota</h1>
@@ -707,6 +760,264 @@ function pasangAksiPinjamBuku(daftarBuku) {
 }
 
 
+// ===== 5F. HALAMAN CRUD UMUM (dipakai Kategori dan Anggota) =====
+// Satu fungsi untuk tabel + tambah + edit + hapus. Isinya diatur lewat 'konfig'.
+
+function buatFormCrud(konfig, item) {
+  return konfig.form.map(field => {
+    const nilai = item ? (item[field.kunci] ?? '') : (field.awal ?? '');
+    if (field.pilihan) {
+      const opsi = field.pilihan.map(p => `<option ${p === nilai ? 'selected' : ''}>${p}</option>`).join('');
+      return `<label>${field.label}</label><select id="form_${field.kunci}">${opsi}</select>`;
+    }
+    return `<label>${field.label}</label><input id="form_${field.kunci}" value="${amankan(nilai)}">`;
+  }).join('');
+}
+
+function bacaFormCrud(konfig) {
+  const data = {};
+  konfig.form.forEach(field => { data[field.kunci] = ambil('#form_' + field.kunci).value.trim(); });
+  return data;
+}
+
+function formCrudValid(konfig, data) {
+  const kosong = konfig.form.find(field => field.wajib && !data[field.kunci]);
+  if (kosong) tampilkanToast(kosong.label + ' wajib diisi');
+  return !kosong;
+}
+
+async function tampilkanHalamanCrud(konfig) {
+  const daftarData = await panggilApi('GET', konfig.path);
+
+  const judulKolom = konfig.kolom.map(k => `<th>${k.label}</th>`).join('') + '<th>Aksi</th>';
+  const barisTabel = daftarData.map(item => {
+    const sel = konfig.kolom.map(k => `<td>${k.tampil ? k.tampil(item) : amankan(item[k.kunci] ?? '')}</td>`).join('');
+    const tombolStatus = konfig.bisaUbahStatus
+      ? `<button class="btn sm" data-status="${item.id}">${item.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>` : '';
+    return `<tr>${sel}<td><div class="act">
+      <button class="btn acc sm" data-edit="${item.id}">Edit</button>
+      <button class="btn bad sm" data-hapus="${item.id}">Hapus</button>${tombolStatus}</div></td></tr>`;
+  }).join('') || `<tr><td colspan="${konfig.kolom.length + 1}">Belum ada data.</td></tr>`;
+
+  const isiHalaman = `
+    <h2>${konfig.judul}</h2>
+    <div class="bar"><button class="btn ok" id="tombolTambah">${konfig.labelTambah}</button></div>
+    <div class="card"><div class="tw"><table><tr>${judulKolom}</tr>${barisTabel}</table></div></div>`;
+  ambil('#app').innerHTML = buatKerangkaHalaman(konfig.menu, isiHalaman);
+  pasangAksiKerangka();
+
+  const muatUlang = () => tampilkanHalamanCrud(konfig);
+
+  // Tambah (Create)
+  ambil('#tombolTambah').onclick = () => {
+    bukaModal(konfig.labelTambah, buatFormCrud(konfig, null), async () => {
+      const data = bacaFormCrud(konfig);
+      if (!formCrudValid(konfig, data)) return false;
+      await panggilApi('POST', konfig.path, data);
+      tampilkanToast('Data ditambahkan');
+      muatUlang();
+    });
+  };
+
+  // Edit (Update)
+  document.querySelectorAll('[data-edit]').forEach(tombol => {
+    tombol.onclick = () => {
+      const item = daftarData.find(d => d.id == tombol.dataset.edit);
+      bukaModal('Edit ' + konfig.menu, buatFormCrud(konfig, item), async () => {
+        const data = bacaFormCrud(konfig);
+        if (!formCrudValid(konfig, data)) return false;
+        await panggilApi('PUT', konfig.path + '/' + item.id, data);
+        tampilkanToast('Data diperbarui');
+        muatUlang();
+      });
+    };
+  });
+
+  // Hapus (Delete)
+  document.querySelectorAll('[data-hapus]').forEach(tombol => {
+    tombol.onclick = () => {
+      const item = daftarData.find(d => d.id == tombol.dataset.hapus);
+      bukaModal('Hapus ' + konfig.menu, `<p>Hapus <b>${amankan(item.nama)}</b>?</p>`, async () => {
+        await panggilApi('DELETE', konfig.path + '/' + item.id);
+        tampilkanToast('Data dihapus');
+        muatUlang();
+      }, 'Hapus', 'bad');
+    };
+  });
+
+  // Aktifkan / nonaktifkan (khusus Anggota)
+  document.querySelectorAll('[data-status]').forEach(tombol => {
+    tombol.onclick = async () => {
+      const item = daftarData.find(d => d.id == tombol.dataset.status);
+      const statusBaru = item.status === 'aktif' ? 'nonaktif' : 'aktif';
+      await panggilApi('PUT', konfig.path + '/' + item.id, { status: statusBaru });
+      tampilkanToast('Status diubah menjadi ' + statusBaru);
+      muatUlang();
+    };
+  });
+}
+
+const tampilkanKategori = () => tampilkanHalamanCrud({
+  menu: 'Kategori',
+  judul: 'Data Kategori',
+  labelTambah: '+ Tambah Kategori',
+  path: '/categories',
+  kolom: [
+    { label: 'ID', tampil: k => 'K0' + k.id },
+    { label: 'Nama Kategori', kunci: 'nama' },
+  ],
+  form: [{ kunci: 'nama', label: 'Nama kategori', wajib: true }],
+});
+
+const tampilkanAnggota = () => tampilkanHalamanCrud({
+  menu: 'Anggota',
+  judul: 'Data Anggota',
+  labelTambah: '+ Tambah Anggota',
+  path: '/members',
+  bisaUbahStatus: true,
+  kolom: [
+    { label: 'ID', tampil: a => 'A0' + a.id },
+    { label: 'Nama', kunci: 'nama' },
+    { label: 'NIM', kunci: 'nim' },
+    { label: 'Email', kunci: 'email' },
+    { label: 'Status', tampil: a => `<span class="bdg ${a.status === 'aktif' ? 'b3' : 'b2'}">${amankan(a.status)}</span>` },
+  ],
+  form: [
+    { kunci: 'nama', label: 'Nama lengkap', wajib: true },
+    { kunci: 'nim', label: 'NIM', wajib: true },
+    { kunci: 'email', label: 'Email' },
+    { kunci: 'status', label: 'Status', pilihan: ['aktif', 'nonaktif'], awal: 'aktif' },
+  ],
+});
+
+
+// ===== 5G. HALAMAN PEMINJAMAN =====
+// Form catat peminjaman + tabel riwayat + tombol Kembalikan (denda dihitung otomatis).
+
+async function tampilkanPeminjaman() {
+  const [daftarBuku, daftarAnggota, daftarPinjam] = await Promise.all([
+    panggilApi('GET', '/books'),
+    panggilApi('GET', '/members'),
+    panggilApi('GET', '/loans'),
+  ]);
+  const hariIni = tanggalGeser(0);
+
+  const cariNamaAnggota = id => (daftarAnggota.find(a => a.id == id) || {}).nama || '-';
+  const cariJudulBuku = id => (daftarBuku.find(b => b.id == id) || {}).judul || '-';
+
+  // Pilihan di form: hanya anggota aktif dan buku yang stoknya ada
+  const pilihanAnggota = daftarAnggota.filter(a => a.status === 'aktif')
+    .map(a => `<option value="${a.id}">${amankan(a.nama)} (${amankan(a.nim)})</option>`).join('');
+  const pilihanBuku = daftarBuku.filter(b => b.stok > 0)
+    .map(b => `<option value="${b.id}">${amankan(b.judul)} (stok ${b.stok})</option>`).join('');
+
+  const barisTabel = daftarPinjam.slice().reverse().map(p => {
+    const status = tentukanStatus(p, hariIni);
+    const denda = hitungDendaPinjam(p, hariIni);
+    const tombolKembali = p.tgl_kembali ? '' : `<button class="btn sm" data-kembali="${p.id}">Kembalikan</button>`;
+    return `
+      <tr>
+        <td>L0${p.id}</td>
+        <td>${amankan(cariNamaAnggota(p.member_id))}</td>
+        <td>${amankan(cariJudulBuku(p.book_id))}</td>
+        <td>${p.tgl_pinjam || '-'}</td>
+        <td>${p.tgl_jatuh_tempo}</td>
+        <td>${p.tgl_kembali || '-'}</td>
+        <td><span class="bdg ${status.kelas}">${status.teks}</span></td>
+        <td>Rp ${denda.toLocaleString('id-ID')}</td>
+        <td>${tombolKembali}</td>
+      </tr>`;
+  }).join('');
+
+  const isiHalaman = `
+    <h2>Peminjaman</h2>
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 12px;color:var(--h)">Catat Peminjaman</h3>
+      <div class="bar" style="margin:0">
+        <select id="formAnggota">${pilihanAnggota}</select>
+        <select id="formBuku">${pilihanBuku}</select>
+        <button class="btn ok" id="tombolPinjam">Catat Peminjaman</button>
+      </div>
+      <p class="note">Hanya anggota aktif dan buku dengan stok tersedia. Jatuh tempo ${LAMA_PINJAM_HARI} hari.</p>
+    </div>
+    <div class="card"><div class="tw"><table>
+      <tr><th>ID</th><th>Anggota</th><th>Buku</th><th>Tgl Pinjam</th><th>Jatuh Tempo</th><th>Tgl Kembali</th><th>Status</th><th>Denda</th><th>Aksi</th></tr>
+      ${barisTabel}
+    </table></div></div>`;
+  ambil('#app').innerHTML = buatKerangkaHalaman('Peminjaman', isiHalaman);
+  pasangAksiKerangka();
+
+  // Catat peminjaman baru
+  ambil('#tombolPinjam').onclick = async () => {
+    const anggotaId = ambil('#formAnggota').value;
+    const bukuId = ambil('#formBuku').value;
+    if (!anggotaId || !bukuId) {
+      tampilkanToast('Pilih anggota dan buku terlebih dahulu');
+      return;
+    }
+    try {
+      await panggilApi('POST', '/loans', {
+        member_id: Number(anggotaId),
+        book_id: Number(bukuId),
+        tgl_pinjam: hariIni,
+        tgl_jatuh_tempo: tanggalGeser(LAMA_PINJAM_HARI),
+        tgl_kembali: null,
+        denda: 0,
+      });
+      tampilkanToast('Peminjaman dicatat');
+      tampilkanPeminjaman();
+    } catch (error) {
+      tampilkanToast('Gagal: ' + error.message);
+    }
+  };
+
+  // Kembalikan buku
+  document.querySelectorAll('[data-kembali]').forEach(tombol => {
+    tombol.onclick = () => {
+      const pinjam = daftarPinjam.find(p => p.id == tombol.dataset.kembali);
+      const isi = `<p>Kembalikan <b>${amankan(cariJudulBuku(pinjam.book_id))}</b> dari <b>${amankan(cariNamaAnggota(pinjam.member_id))}</b>?</p>
+        <p>Denda saat ini: <b>Rp ${hitungDendaPinjam(pinjam, hariIni).toLocaleString('id-ID')}</b></p>`;
+      bukaModal('Kembalikan Buku', isi, async () => {
+        await panggilApi('POST', '/loans/' + pinjam.id + '/return');
+        tampilkanToast('Buku dikembalikan');
+        tampilkanPeminjaman();
+      }, 'Kembalikan', 'ok');
+    };
+  });
+}
+
+
+// ===== 5E. HALAMAN PROFIL KELOMPOK =====
+// Bisa dibuka tanpa login. Kalau sudah login, tampil di dalam kerangka dengan menu.
+
+function inisialNama(nama) {
+  return nama.split(' ').slice(0, 2).map(kata => kata[0]).join('');
+}
+
+function tampilkanProfil() {
+  const kartuAnggota = anggotaKelompok.map(anggota => `
+    <div class="card profil">
+      <div class="avatar">${inisialNama(anggota.nama)}</div>
+      <h3>${amankan(anggota.nama)}</h3>
+      <p class="nim">${amankan(anggota.nim)}</p>
+      <span class="bdg b1">${amankan(anggota.kontribusi)}</span>
+    </div>`).join('');
+
+  const isiHalaman = `
+    <h2>Profil Kelompok</h2>
+    <p class="note" style="margin:-8px 0 18px">Kelompok DESTORYER - Kelas IF-12-02 - Teknik Informatika, Universitas Telkom Purwokerto</p>
+    <div class="profil-grid">${kartuAnggota}</div>`;
+
+  if (penggunaLogin) {
+    ambil('#app').innerHTML = buatKerangkaHalaman('Profil Kelompok', isiHalaman);
+    pasangAksiKerangka();
+  } else {
+    ambil('#app').innerHTML = `${headerTamuHtml}<main>${isiHalaman}
+      <p class="note"><a href="#login">Ke halaman Login</a></p></main>`;
+  }
+}
+
+
 // ===== 6. ROUTER =====
 // Halaman ditentukan oleh bagian setelah tanda # di alamat browser.
 // Contoh: index.html#buku -> menampilkan Data Buku.
@@ -716,11 +1027,15 @@ const daftarHalaman = {
   register: tampilkanRegister,
   dashboard: tampilkanDashboard,
   buku: tampilkanDataBuku,
+  profil: tampilkanProfil,
+  kategori: tampilkanKategori,
+  anggota: tampilkanAnggota,
+  peminjaman: tampilkanPeminjaman,
 };
 
 function tampilkanHalamanSesuaiAlamat() {
   const namaHalaman = location.hash.slice(1) || 'login';
-  const halamanTerbuka = namaHalaman === 'login' || namaHalaman === 'register';
+  const halamanTerbuka = ['login', 'register', 'profil'].includes(namaHalaman);
 
   // Belum login -> paksa ke halaman login
   if (!penggunaLogin && !halamanTerbuka) {
@@ -728,8 +1043,9 @@ function tampilkanHalamanSesuaiAlamat() {
     return;
   }
 
-  // Anggota tidak boleh membuka Dashboard
-  if (penggunaLogin && namaHalaman === 'dashboard' && penggunaLogin.role !== 'Pustakawan') {
+  // Anggota hanya boleh membuka Buku dan Profil
+  const khususPustakawan = ['dashboard', 'kategori', 'anggota', 'peminjaman'];
+  if (penggunaLogin && penggunaLogin.role !== 'Pustakawan' && khususPustakawan.includes(namaHalaman)) {
     location.hash = 'buku';
     return;
   }
