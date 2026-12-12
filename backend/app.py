@@ -4,7 +4,7 @@
 # (list berisi dict) dan akan kembali ke awal saat server di-restart.
 #
 # Isi file ini:
-#   1. Pengaturan
+#   1. Pengaturan (nilainya dari config.py / file .env)
 #   2. Data awal (hardcode)
 #   3. Fungsi bantu
 #   4. Endpoint: categories, books, members
@@ -20,14 +20,14 @@ app = Flask(__name__)
 
 # ===== 1. PENGATURAN =====
 
-LAMA_PINJAM_HARI = 7
-DENDA_PER_HARI = 1000
+# Nilai konfigurasi dibaca dari environment variable lewat config.py
+from config import CORS_ORIGIN, DEBUG, DENDA_PER_HARI, HOST, LAMA_PINJAM_HARI, PORT
 
 
 @app.after_request
 def izinkan_akses_dari_frontend(respons):
     """Membolehkan halaman front-end (alamat/port berbeda) memanggil API ini."""
-    respons.headers['Access-Control-Allow-Origin'] = '*'
+    respons.headers['Access-Control-Allow-Origin'] = CORS_ORIGIN
     respons.headers['Access-Control-Allow-Headers'] = 'Content-Type'
     respons.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
     return respons
@@ -367,4 +367,4 @@ def laporan_terlambat():
 # ===== 6. MENJALANKAN SERVER =====
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host=HOST, port=PORT, debug=DEBUG)

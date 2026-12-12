@@ -14,9 +14,12 @@ Tugas Komputasi Awan dan Terdistribusi - Kelompok DESTORYER (IF-12-02), Universi
 perpustakaan-kampus/
   backend/
     app.py              (REST API Flask)
-    requirements.txt
+    config.py           (membaca konfigurasi dari environment variable)
+    .env.example        (contoh konfigurasi, salin menjadi .env)
+    requirements.txt    (daftar dependency dengan versi)
   frontend/
     index.html
+    config.js           (alamat backend)
     style.css
     app.js
   README.md
@@ -28,11 +31,14 @@ perpustakaan-kampus/
 
 ```bash
 cd backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows (Mac/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
+copy .env.example .env           # Mac/Linux: cp .env.example .env
 python app.py
 ```
 
-API berjalan di `http://127.0.0.1:5000`.
+API berjalan di `http://127.0.0.1:5000` (atau sesuai `HOST` dan `PORT` di `.env`).
 
 ### 2. Front-end
 
@@ -85,3 +91,13 @@ otomatis memakai data contoh (tanpa backend). Saat dibuka di komputer sendiri (l
 3. Atur **Root Directory** ke `frontend`, **Framework Preset** ke `Other`, lalu klik **Deploy**.
 
 Halaman **Profil Kelompok** dapat dibuka tanpa login lewat `#profil` (atau link "Profil Kelompok" di header).
+
+## Penerapan Twelve-Factor App (Tugas 13)
+
+1. **Codebase:** satu repository Git berisi seluruh kode (`backend/` dan `frontend/`). Repository yang sama
+   dipakai untuk semua deploy (komputer lokal, Vercel). Berkas yang tidak boleh ikut (`.env`, `.venv/`, `__pycache__/`) ada di `.gitignore`.
+2. **Dependencies:** dependency back-end ditulis eksplisit dengan versi di `backend/requirements.txt` dan dipasang
+   di virtual environment `.venv` (terisolasi dari Python sistem). Front-end tidak memakai library eksternal.
+3. **Config:** nilai yang berbeda antar lingkungan (`APP_ENV`, `HOST`, `PORT`, `FLASK_DEBUG`, `CORS_ORIGIN`, aturan denda)
+   dibaca dari environment variable lewat `backend/config.py`. Saat development nilainya diisi di file `.env`
+   (contoh: `.env.example`). Alamat backend untuk front-end ada di `frontend/config.js`.
